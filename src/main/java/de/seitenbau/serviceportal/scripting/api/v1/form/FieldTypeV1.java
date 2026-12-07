@@ -120,7 +120,10 @@ public enum FieldTypeV1 {
    * 2 miteinander verbundene Multiselects.
    */
   @Deprecated
-  TWO_LIST_SELECT(ArrayList.class);
+  TWO_LIST_SELECT(ArrayList.class), /**
+   * Zahleneingabe.
+   */
+  NUMBER(BigDecimal.class);
   /**
    * Liste der Klassen / Typen, die ein Feldwert eines Feldes mit dem entsprechenden Typ annehmen kann.
    * <p>

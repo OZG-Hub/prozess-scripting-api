@@ -14,6 +14,13 @@ public class ConfirmRegisterDataUsageConfigV1 {
    * Überschrift zum abgerufenen Nachweis.
    */
   private String displayedRegisterDataTitle;
+  /**
+   * Base64-kodierter Dateiinhalt der XSL-Datei zur Transformation der Registerdaten (XML) nach HTML zur
+   * Darstellung im Frontend für den Antragssteller.
+   *
+   * @since Release 1.219
+   */
+  private String xslt;
 
 
   @SuppressWarnings("all")
@@ -25,6 +32,9 @@ public class ConfirmRegisterDataUsageConfigV1 {
     @SuppressWarnings("all")
     @lombok.Generated
     private String displayedRegisterDataTitle;
+    @SuppressWarnings("all")
+    @lombok.Generated
+    private String xslt;
 
     @SuppressWarnings("all")
     @lombok.Generated
@@ -53,17 +63,31 @@ public class ConfirmRegisterDataUsageConfigV1 {
       return this;
     }
 
+    /**
+     * Base64-kodierter Dateiinhalt der XSL-Datei zur Transformation der Registerdaten (XML) nach HTML zur
+     * Darstellung im Frontend für den Antragssteller.
+     *
+     * @since Release 1.219
+     * @return {@code this}.
+     */
+    @SuppressWarnings("all")
+    @lombok.Generated
+    public ConfirmRegisterDataUsageConfigV1.ConfirmRegisterDataUsageConfigV1Builder xslt(final String xslt) {
+      this.xslt = xslt;
+      return this;
+    }
+
     @SuppressWarnings("all")
     @lombok.Generated
     public ConfirmRegisterDataUsageConfigV1 build() {
-      return new ConfirmRegisterDataUsageConfigV1(this.displayedDescription, this.displayedRegisterDataTitle);
+      return new ConfirmRegisterDataUsageConfigV1(this.displayedDescription, this.displayedRegisterDataTitle, this.xslt);
     }
 
     @Override
     @SuppressWarnings("all")
     @lombok.Generated
     public String toString() {
-      return "ConfirmRegisterDataUsageConfigV1.ConfirmRegisterDataUsageConfigV1Builder(displayedDescription=" + this.displayedDescription + ", displayedRegisterDataTitle=" + this.displayedRegisterDataTitle + ")";
+      return "ConfirmRegisterDataUsageConfigV1.ConfirmRegisterDataUsageConfigV1Builder(displayedDescription=" + this.displayedDescription + ", displayedRegisterDataTitle=" + this.displayedRegisterDataTitle + ", xslt=" + this.xslt + ")";
     }
   }
 
@@ -92,6 +116,18 @@ public class ConfirmRegisterDataUsageConfigV1 {
   }
 
   /**
+   * Base64-kodierter Dateiinhalt der XSL-Datei zur Transformation der Registerdaten (XML) nach HTML zur
+   * Darstellung im Frontend für den Antragssteller.
+   *
+   * @since Release 1.219
+   */
+  @SuppressWarnings("all")
+  @lombok.Generated
+  public String getXslt() {
+    return this.xslt;
+  }
+
+  /**
    * Beschreibung zur Verwendung des Nachweises im Task.
    */
   @SuppressWarnings("all")
@@ -109,6 +145,18 @@ public class ConfirmRegisterDataUsageConfigV1 {
     this.displayedRegisterDataTitle = displayedRegisterDataTitle;
   }
 
+  /**
+   * Base64-kodierter Dateiinhalt der XSL-Datei zur Transformation der Registerdaten (XML) nach HTML zur
+   * Darstellung im Frontend für den Antragssteller.
+   *
+   * @since Release 1.219
+   */
+  @SuppressWarnings("all")
+  @lombok.Generated
+  public void setXslt(final String xslt) {
+    this.xslt = xslt;
+  }
+
   @Override
   @SuppressWarnings("all")
   @lombok.Generated
@@ -123,6 +171,9 @@ public class ConfirmRegisterDataUsageConfigV1 {
     final Object this$displayedRegisterDataTitle = this.getDisplayedRegisterDataTitle();
     final Object other$displayedRegisterDataTitle = other.getDisplayedRegisterDataTitle();
     if (this$displayedRegisterDataTitle == null ? other$displayedRegisterDataTitle != null : !this$displayedRegisterDataTitle.equals(other$displayedRegisterDataTitle)) return false;
+    final Object this$xslt = this.getXslt();
+    final Object other$xslt = other.getXslt();
+    if (this$xslt == null ? other$xslt != null : !this$xslt.equals(other$xslt)) return false;
     return true;
   }
 
@@ -142,6 +193,8 @@ public class ConfirmRegisterDataUsageConfigV1 {
     result = result * PRIME + ($displayedDescription == null ? 43 : $displayedDescription.hashCode());
     final Object $displayedRegisterDataTitle = this.getDisplayedRegisterDataTitle();
     result = result * PRIME + ($displayedRegisterDataTitle == null ? 43 : $displayedRegisterDataTitle.hashCode());
+    final Object $xslt = this.getXslt();
+    result = result * PRIME + ($xslt == null ? 43 : $xslt.hashCode());
     return result;
   }
 
@@ -149,7 +202,7 @@ public class ConfirmRegisterDataUsageConfigV1 {
   @SuppressWarnings("all")
   @lombok.Generated
   public String toString() {
-    return "ConfirmRegisterDataUsageConfigV1(displayedDescription=" + this.getDisplayedDescription() + ", displayedRegisterDataTitle=" + this.getDisplayedRegisterDataTitle() + ")";
+    return "ConfirmRegisterDataUsageConfigV1(displayedDescription=" + this.getDisplayedDescription() + ", displayedRegisterDataTitle=" + this.getDisplayedRegisterDataTitle() + ", xslt=" + this.getXslt() + ")";
   }
 
   @SuppressWarnings("all")
@@ -162,11 +215,16 @@ public class ConfirmRegisterDataUsageConfigV1 {
    *
    * @param displayedDescription Beschreibung zur Verwendung des Nachweises im Task.
    * @param displayedRegisterDataTitle Überschrift zum abgerufenen Nachweis.
+   * @param xslt Base64-kodierter Dateiinhalt der XSL-Datei zur Transformation der Registerdaten (XML) nach HTML zur
+   * Darstellung im Frontend für den Antragssteller.
+   *
+   * @since Release 1.219
    */
   @SuppressWarnings("all")
   @lombok.Generated
-  public ConfirmRegisterDataUsageConfigV1(final String displayedDescription, final String displayedRegisterDataTitle) {
+  public ConfirmRegisterDataUsageConfigV1(final String displayedDescription, final String displayedRegisterDataTitle, final String xslt) {
     this.displayedDescription = displayedDescription;
     this.displayedRegisterDataTitle = displayedRegisterDataTitle;
+    this.xslt = xslt;
   }
 }

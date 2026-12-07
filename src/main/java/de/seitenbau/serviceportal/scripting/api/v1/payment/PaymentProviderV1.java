@@ -48,7 +48,19 @@ public enum PaymentProviderV1
    * EPay21.
    * Payment-Config ist {@link Epay21PaymentConfigV1}.
    */
-  EPAY21("epay21");
+  EPAY21("epay21"),
+
+  /**
+   * XBezahldienste v1.1.0.
+   * Payment-Config für {@link XBezahldiensteV110PaymentConfigV1}.
+   */
+  X_BEZAHLDIENSTE_V11("xbezahldienstev1.1.0"),
+
+  /**
+   * XBezahldienste v1.1.0.
+   * Payment-Config für {@link XBezahldiensteV120PaymentConfigV1}.
+   */
+  X_BEZAHLDIENSTE_V12("xbezahldienstev1.2.0");
 
   private final String name;
 

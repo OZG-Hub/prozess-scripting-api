@@ -9,6 +9,8 @@ package de.seitenbau.serviceportal.scripting.api.v1.payment;
  * @see GiroCheckoutPaymentConfigV1
  * @see OsiPaymentConfigV1
  * @see XBezahldienste1PaymentConfigV1
+ * @see XBezahldiensteV110PaymentConfigV1
+ * @see XBezahldiensteV120PaymentConfigV1
  */
 public interface PaymentConfigV1
 {

@@ -23,7 +23,9 @@ import de.seitenbau.serviceportal.scripting.api.v1.form.content.FormFieldContent
 import de.seitenbau.serviceportal.scripting.api.v1.form.content.FormReplacementValuesV1;
 import de.seitenbau.serviceportal.scripting.api.v1.form.json.DeserializerWithTypeInfo;
 import de.seitenbau.serviceportal.scripting.api.v1.form.json.SerializerWithTypeInfo;
+import lombok.EqualsAndHashCode;
 import lombok.NonNull;
+import lombok.ToString;
 
 /**
  * Formular.
@@ -90,6 +92,12 @@ public class FormV1 {
    */
   @JsonInclude(Include.NON_EMPTY)
   private FormReplacementValuesV1 appliedReplacements;
+  /**
+   * Bewertet externe Sichtbarkeitsbedingungen. Wird beim Laden über die Scripting-API gesetzt und
+   * nicht serialisiert.
+   */
+  @JsonIgnore
+  private transient EvaluationApiV1 evaluationApi;
 
   /**
    * Erzeugt ein neues Formular mit der gegebenen ID.
@@ -106,6 +114,16 @@ public class FormV1 {
     engineVersion = FormularEngineVersionV1.V1;
     sections = new ArrayList<>();
     validationMessages = new HashSet<>();
+  }
+
+  /**
+   * Erzeugt ein Formular mit allen Attributen außer der Bewertungs-API.
+   * <p>
+   * Erhalten für die Abwärtskompatibilität des bisherigen All-Args-Konstruktors.
+   */
+  @SuppressWarnings("checkstyle:ParameterNumber")
+  public FormV1(String id, FormularEngineVersionV1 engineVersion, String title, String language, List<FormSectionV1> sections, DataResourcePointerV1 source, DataResourcePointerV1 target, Set<ValidationMessageV1> validationMessages, Map<String, Object> context, CustomButtonsV1 customButtons, FormReplacementValuesV1 appliedReplacements) {
+    this(id, engineVersion, title, language, sections, source, target, validationMessages, context, customButtons, appliedReplacements, null);
   }
 
   /**
@@ -234,7 +252,57 @@ public class FormV1 {
    */
   @JsonIgnore
   public FormContentV1 getContent() {
-    return FormContentV1.builder().appliedReplacements(appliedReplacements).formId(id).formTitle(title).validationMessages(new ArrayList<>(validationMessages)).createdOn(new Date()).context(getContextForContent()).fields(getFieldsForContent()).pressedCustomButton(getPressedCustomButtonForContent()).build();
+    return getContent(createEvaluationConfig());
+  }
+
+  /**
+   * Gibt den Inhalt dieses Formulars zurück und verwendet die gegebene Konfiguration für die
+   * Auswertung externer Sichtbarkeitsbedingungen.
+   * <p>
+   * Felder in Medien-Akkordeons sind nicht Teil des FormContent.
+   *
+   * @param config Konfiguration für externe Sichtbarkeitsbedingungen; bei {@code null} wird eine
+   * Konfiguration aus diesem Formular erzeugt
+   *
+   * @return FormContent mit den Inhalten des Formulars
+   */
+  @JsonIgnore
+  public FormContentV1 getContent(EvaluationConfigV1 config) {
+    EvaluationConfigV1 effectiveConfig = config == null ? createEvaluationConfig() : config;
+    if (effectiveConfig.getFieldValues() == null && effectiveConfig.getEvaluationApi() != null) {
+      effectiveConfig = effectiveConfig.withFieldValues(collectFieldValues());
+    }
+    return FormContentV1.builder().appliedReplacements(appliedReplacements).formId(id).formTitle(title).validationMessages(new ArrayList<>(validationMessages)).createdOn(new Date()).context(getContextForContent()).fields(getFieldsForContent(effectiveConfig)).pressedCustomButton(getPressedCustomButtonForContent()).build();
+  }
+
+  /**
+   * Erzeugt eine Konfiguration für die Auswertung externer Sichtbarkeitsbedingungen dieses Formulars.
+   *
+   * @return Konfiguration, niemals {@code null}; ohne Bewertungs-API ohne Feldwerte
+   */
+  @JsonIgnore
+  public EvaluationConfigV1 createEvaluationConfig() {
+    return EvaluationConfigV1.builder().evaluationApi(evaluationApi).fieldValues(evaluationApi == null ? null : collectFieldValues()).build();
+  }
+
+  /**
+   * Sammelt die aktuellen Feldwerte dieses Formulars für die externe Auswertung.
+   * Datei- und Binärfelder werden ausgelassen.
+   *
+   * @return Feldwerte, niemals {@code null}
+   */
+  @JsonIgnore
+  private Map<FormFieldKeyV1, Object> collectFieldValues() {
+    Map<FormFieldKeyV1, Object> values = new HashMap<>();
+    for (FieldGroupInstanceV1 group : getGroupInstances()) {
+      for (FormFieldV1 field : group.getFieldsWith(f -> Boolean.TRUE)) {
+        if (field.getType() == FieldTypeV1.FILE || field.getType() == FieldTypeV1.MULTIPLE_FILE) {
+          continue;
+        }
+        values.put(new FormFieldKeyV1(group, field), field.getValue());
+      }
+    }
+    return values;
   }
 
   @JsonIgnore
@@ -243,9 +311,9 @@ public class FormV1 {
   }
 
   @JsonIgnore
-  private Map<String, FormFieldContentV1> getFieldsForContent() {
+  private Map<String, FormFieldContentV1> getFieldsForContent(EvaluationConfigV1 config) {
     Map<String, FormFieldContentV1> fields = new HashMap<>();
-    boolean traverseSuccessful = traverseFormConsideringDisplayConditions((f, g) -> addField(fields, g, f));
+    boolean traverseSuccessful = traverseFormConsideringDisplayConditions((f, g) -> addField(fields, g, f), config);
     if (!traverseSuccessful) {
       for (FieldGroupInstanceV1 group : getGroupInstances()) {
         for (FormFieldV1 field : group.getFieldsWith(b -> Boolean.TRUE)) {
@@ -256,7 +324,7 @@ public class FormV1 {
     return fields;
   }
 
-  private boolean traverseFormConsideringDisplayConditions(BiConsumer<FormFieldV1, FieldGroupInstanceV1> handleVisibleFormField) {
+  private boolean traverseFormConsideringDisplayConditions(BiConsumer<FormFieldV1, FieldGroupInstanceV1> handleVisibleFormField, EvaluationConfigV1 config) {
     Set<FormFieldKeyV1> processedFields = new HashSet<>();
     final int MAX_COUNT = 100;
     int count = 0;
@@ -264,18 +332,18 @@ public class FormV1 {
     do {
       pendingDisplayConditions = false;
       for (FieldGroupInstanceV1 groupInstance : getGroupInstances()) {
-        pendingDisplayConditions |= !traverseFieldGroupConsideringDisplayConditions(groupInstance, handleVisibleFormField, processedFields);
+        pendingDisplayConditions |= !traverseFieldGroupConsideringDisplayConditions(groupInstance, handleVisibleFormField, processedFields, config);
       }
       count++;
     } while (pendingDisplayConditions && count < MAX_COUNT);
     return count < MAX_COUNT;
   }
 
-  private boolean traverseFieldGroupConsideringDisplayConditions(FieldGroupInstanceV1 instance, BiConsumer<FormFieldV1, FieldGroupInstanceV1> handleVisibleFormField, Set<FormFieldKeyV1> processedFields) {
+  private boolean traverseFieldGroupConsideringDisplayConditions(FieldGroupInstanceV1 instance, BiConsumer<FormFieldV1, FieldGroupInstanceV1> handleVisibleFormField, Set<FormFieldKeyV1> processedFields, EvaluationConfigV1 config) {
     if (!processedFields.containsAll(instance.fieldsReferencedInDisplayConditions())) {
       return false;
     }
-    if (!instance.isShown(this)) {
+    if (!instance.isShown(this, config)) {
       instance.getFieldsWith(b -> Boolean.TRUE).forEach(f -> processedFields.add(new FormFieldKeyV1(instance, f)));
       return true;
     }
@@ -286,7 +354,7 @@ public class FormV1 {
         continue;
       }
       processedFields.add(new FormFieldKeyV1(instance, field));
-      if (!field.isShown(instance, this)) {
+      if (!field.isShown(instance, this, config)) {
         continue;
       }
       handleVisibleFormField.accept(field, instance);
@@ -429,6 +497,9 @@ public class FormV1 {
     @SuppressWarnings("all")
     @lombok.Generated
     private FormReplacementValuesV1 appliedReplacements;
+    @SuppressWarnings("all")
+    @lombok.Generated
+    private EvaluationApiV1 evaluationApi;
 
     @SuppressWarnings("all")
     @lombok.Generated
@@ -573,6 +644,19 @@ public class FormV1 {
       return this;
     }
 
+    /**
+     * Bewertet externe Sichtbarkeitsbedingungen. Wird beim Laden über die Scripting-API gesetzt und
+     * nicht serialisiert.
+     * @return {@code this}.
+     */
+    @JsonIgnore
+    @SuppressWarnings("all")
+    @lombok.Generated
+    public FormV1.FormV1Builder evaluationApi(final EvaluationApiV1 evaluationApi) {
+      this.evaluationApi = evaluationApi;
+      return this;
+    }
+
     @SuppressWarnings("all")
     @lombok.Generated
     public FormV1 build() {
@@ -582,14 +666,14 @@ public class FormV1 {
       if (!this.sections$set) sections$value = FormV1.$default$sections();
       Set<ValidationMessageV1> validationMessages$value = this.validationMessages$value;
       if (!this.validationMessages$set) validationMessages$value = FormV1.$default$validationMessages();
-      return new FormV1(this.id, engineVersion$value, this.title, this.language, sections$value, this.source, this.target, validationMessages$value, this.context, this.customButtons, this.appliedReplacements);
+      return new FormV1(this.id, engineVersion$value, this.title, this.language, sections$value, this.source, this.target, validationMessages$value, this.context, this.customButtons, this.appliedReplacements, this.evaluationApi);
     }
 
     @Override
     @SuppressWarnings("all")
     @lombok.Generated
     public String toString() {
-      return "FormV1.FormV1Builder(id=" + this.id + ", engineVersion$value=" + this.engineVersion$value + ", title=" + this.title + ", language=" + this.language + ", sections$value=" + this.sections$value + ", source=" + this.source + ", target=" + this.target + ", validationMessages$value=" + this.validationMessages$value + ", context=" + this.context + ", customButtons=" + this.customButtons + ", appliedReplacements=" + this.appliedReplacements + ")";
+      return "FormV1.FormV1Builder(id=" + this.id + ", engineVersion$value=" + this.engineVersion$value + ", title=" + this.title + ", language=" + this.language + ", sections$value=" + this.sections$value + ", source=" + this.source + ", target=" + this.target + ", validationMessages$value=" + this.validationMessages$value + ", context=" + this.context + ", customButtons=" + this.customButtons + ", appliedReplacements=" + this.appliedReplacements + ", evaluationApi=" + this.evaluationApi + ")";
     }
   }
 
@@ -706,6 +790,16 @@ public class FormV1 {
   }
 
   /**
+   * Bewertet externe Sichtbarkeitsbedingungen. Wird beim Laden über die Scripting-API gesetzt und
+   * nicht serialisiert.
+   */
+  @SuppressWarnings("all")
+  @lombok.Generated
+  public EvaluationApiV1 getEvaluationApi() {
+    return this.evaluationApi;
+  }
+
+  /**
    * ID des Formulars.
    */
   @SuppressWarnings("all")
@@ -815,6 +909,16 @@ public class FormV1 {
   @lombok.Generated
   public void setAppliedReplacements(final FormReplacementValuesV1 appliedReplacements) {
     this.appliedReplacements = appliedReplacements;
+  }
+
+  /**
+   * Bewertet externe Sichtbarkeitsbedingungen. Wird beim Laden über die Scripting-API gesetzt und
+   * nicht serialisiert.
+   */
+  @SuppressWarnings("all")
+  @lombok.Generated
+  public void setEvaluationApi(final EvaluationApiV1 evaluationApi) {
+    this.evaluationApi = evaluationApi;
   }
 
   @Override
@@ -931,10 +1035,12 @@ public class FormV1 {
    * @param appliedReplacements Die Ersetzungswerte für Platzhalter in der Formulardefinition, die verwendet wurden, um die
    * Formulardefinition zu vervollständigen. Dient dazu, um aus der Formulardefinition mit Platzhaltern wieder
    * eine vollständige Formulardefinition machen zu können.
+   * @param evaluationApi Bewertet externe Sichtbarkeitsbedingungen. Wird beim Laden über die Scripting-API gesetzt und
+   * nicht serialisiert.
    */
   @SuppressWarnings("all")
   @lombok.Generated
-  public FormV1(@NonNull final String id, final FormularEngineVersionV1 engineVersion, final String title, final String language, @NonNull final List<FormSectionV1> sections, final DataResourcePointerV1 source, final DataResourcePointerV1 target, @NonNull final Set<ValidationMessageV1> validationMessages, final Map<String, Object> context, final CustomButtonsV1 customButtons, final FormReplacementValuesV1 appliedReplacements) {
+  public FormV1(@NonNull final String id, final FormularEngineVersionV1 engineVersion, final String title, final String language, @NonNull final List<FormSectionV1> sections, final DataResourcePointerV1 source, final DataResourcePointerV1 target, @NonNull final Set<ValidationMessageV1> validationMessages, final Map<String, Object> context, final CustomButtonsV1 customButtons, final FormReplacementValuesV1 appliedReplacements, final EvaluationApiV1 evaluationApi) {
     if (id == null) {
       throw new NullPointerException("id is marked non-null but is null");
     }
@@ -955,5 +1061,6 @@ public class FormV1 {
     this.context = context;
     this.customButtons = customButtons;
     this.appliedReplacements = appliedReplacements;
+    this.evaluationApi = evaluationApi;
   }
 }

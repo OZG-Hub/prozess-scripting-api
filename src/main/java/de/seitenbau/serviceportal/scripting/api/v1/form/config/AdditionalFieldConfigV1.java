@@ -68,6 +68,9 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
     @JsonSubTypes.Type(
         value = AdditionalElterngeldBezugszeitraumConfigV1.class,
         name = "AdditionalElterngeldBezugszeitraumConfig"),
+    @JsonSubTypes.Type(
+        value = AdditionalNumberConfigV1.class,
+        name = "AdditionalNumberConfig"),
 })
 public interface AdditionalFieldConfigV1 extends Cloneable
 {

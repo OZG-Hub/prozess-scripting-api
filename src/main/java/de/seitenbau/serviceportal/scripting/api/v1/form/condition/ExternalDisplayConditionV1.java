@@ -3,6 +3,7 @@ package de.seitenbau.serviceportal.scripting.api.v1.form.condition;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import de.seitenbau.serviceportal.scripting.api.v1.form.EvaluationConfigV1;
 import de.seitenbau.serviceportal.scripting.api.v1.form.FieldGroupInstanceV1;
 import de.seitenbau.serviceportal.scripting.api.v1.form.FormV1;
 import de.seitenbau.serviceportal.scripting.api.v1.form.ajax.DynamicDataSourcePropertiesV1;
@@ -21,7 +22,16 @@ public class ExternalDisplayConditionV1 extends DisplayConditionV1 {
   @JsonIgnore
   @Override
   public boolean isShown(FieldGroupInstanceV1 instance, FormV1 form) {
-    throw new RuntimeException("ExternalDisplayConditionV1V1.isShown(): Diese Methode sollte nicht aufgerufen werden, " + "da diese DisplayCondition von externen Systemen abhängig ist.");
+    return isShown(instance, form, form.createEvaluationConfig());
+  }
+
+  @JsonIgnore
+  @Override
+  public boolean isShown(FieldGroupInstanceV1 instance, FormV1 form, EvaluationConfigV1 config) {
+    if (config == null || config.getEvaluationApi() == null || config.getFormElementKey() == null) {
+      throw new IllegalStateException("Externe Sichtbarkeitsbedingungen können nur über die Scripting-API ausgewertet werden. " + "Bitte das Formular über api.getForm(...) laden.");
+    }
+    return config.getEvaluationApi().evaluateExternalDisplayCondition(config.getFormElementKey(), config.getConditionIndexPath(), config.getFieldValues(), form.getLanguage());
   }
 
 

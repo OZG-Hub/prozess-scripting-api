@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
@@ -404,7 +405,25 @@ public class FormFieldV1 implements Cloneable {
    */
   @JsonIgnore
   public boolean isShown(FieldGroupInstanceV1 instance, FormV1 form) {
-    return displayConditions.isEmpty() || displayConditions.stream().anyMatch(c -> c.isShown(instance, form));
+    return isShown(instance, form, form.createEvaluationConfig());
+  }
+
+  /**
+   * Gibt an, ob dieses Feld mit der gegebenen Auswertungskonfiguration angezeigt wird.
+   *
+   * @param instance Feldgruppeninstanz in der sich dieses Feld befindet, nicht {@code null}.
+   * @param form Formular in dem sich dieses Feld befindet, nicht {@code null}.
+   * @param config Konfiguration für die Auswertung externer Sichtbarkeitsbedingungen
+   *
+   * @return {@code true} genau dann, wenn dieses Feld angezeigt wird.
+   */
+  @JsonIgnore
+  public boolean isShown(FieldGroupInstanceV1 instance, FormV1 form, EvaluationConfigV1 config) {
+    if (displayConditions.isEmpty()) {
+      return true;
+    }
+    String formElementKey = new FormFieldKeyV1(instance, this).toString();
+    return IntStream.range(0, displayConditions.size()).anyMatch(i -> displayConditions.get(i).isShown(instance, form, config.withFormElementKey(formElementKey).withConditionIndex(i)));
   }
 
   /**

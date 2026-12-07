@@ -4,6 +4,7 @@ package de.seitenbau.serviceportal.scripting.api.v1.form.condition;
 import java.util.stream.Stream;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import de.seitenbau.serviceportal.scripting.api.v1.form.EvaluationConfigV1;
 import de.seitenbau.serviceportal.scripting.api.v1.form.FieldGroupInstanceV1;
 import de.seitenbau.serviceportal.scripting.api.v1.form.FormV1;
 import lombok.experimental.SuperBuilder;
@@ -26,6 +27,23 @@ public abstract class DisplayConditionV1 implements Cloneable {
    * @return {@code true}, wenn die Sichtbarkeitsbedingung erfüllt ist, sonst {@code false}
    */
   public abstract boolean isShown(FieldGroupInstanceV1 instance, FormV1 form);
+
+  /**
+   * Prüft, ob die Sichtbarkeitsbedingung mit der gegebenen Auswertungskonfiguration erfüllt ist.
+   * <p>
+   * Standardmäßig wird an {@link #isShown(FieldGroupInstanceV1, FormV1)} delegiert. Bedingungen, die
+   * die Konfiguration benötigen (z. B. externe Bedingungen), überschreiben diese Methode.
+   *
+   * @param instance Feldgruppen-Instanz, in der sich das Feld befindet, nicht {@code null}.
+   * @param form das Formular, innerhalb dessen die Sichtbarkeitsbedingung geprüft werden soll, nicht
+   * {@code null}.
+   * @param config Konfiguration für die Auswertung
+   *
+   * @return {@code true}, wenn die Sichtbarkeitsbedingung erfüllt ist, sonst {@code false}
+   */
+  public boolean isShown(FieldGroupInstanceV1 instance, FormV1 form, EvaluationConfigV1 config) {
+    return isShown(instance, form);
+  }
 
   @Override
   public DisplayConditionV1 clone() {

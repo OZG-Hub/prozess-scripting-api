@@ -3,6 +3,7 @@ package de.seitenbau.serviceportal.scripting.api.v1.form;
 
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.seitenbau.serviceportal.scripting.api.v1.form.condition.DisplayConditionV1;
 import lombok.experimental.SuperBuilder;
@@ -48,7 +49,24 @@ public class FieldGroupInstanceV1 extends AbstractFieldGroupV1 {
    */
   @JsonIgnore
   public boolean isShown(FormV1 form) {
-    return getDisplayConditions().isEmpty() || getDisplayConditions().stream().anyMatch(c -> c.isShown(this, form));
+    return isShown(form, form.createEvaluationConfig());
+  }
+
+  /**
+   * Prüft, ob diese Instanz mit der gegebenen Auswertungskonfiguration sichtbar ist.
+   *
+   * @param form Formular, in dem diese Feldgruppeninstanz ist, nicht {@code null}
+   * @param config Konfiguration für die Auswertung externer Sichtbarkeitsbedingungen
+   *
+   * @return {@code true}, wenn diese Instanz sichtbar ist, sonst {@code false}
+   */
+  @JsonIgnore
+  public boolean isShown(FormV1 form, EvaluationConfigV1 config) {
+    if (getDisplayConditions().isEmpty()) {
+      return true;
+    }
+    String formElementKey = getId() + ":" + getIndex();
+    return IntStream.range(0, getDisplayConditions().size()).anyMatch(i -> getDisplayConditions().get(i).isShown(this, form, config.withFormElementKey(formElementKey).withConditionIndex(i)));
   }
 
   /**

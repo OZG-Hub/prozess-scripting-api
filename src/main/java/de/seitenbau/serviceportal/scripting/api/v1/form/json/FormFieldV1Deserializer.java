@@ -115,7 +115,7 @@ public class FormFieldV1Deserializer extends StdDeserializer<FormFieldV1>
 
     for (Class<?> valueClass : fieldType.getValueClasses())
     {
-      Object result = tryMapToType(valueNode, valueClass);
+      Object result = tryMapToType(valueNode, valueClass, fieldType);
       if (result != null)
       {
         return result;
@@ -125,7 +125,7 @@ public class FormFieldV1Deserializer extends StdDeserializer<FormFieldV1>
     return toObject(valueNode);
   }
 
-  private Object tryMapToType(JsonNode valueNode, Class<?> valueClass)
+  private Object tryMapToType(JsonNode valueNode, Class<?> valueClass, FieldTypeV1 fieldType)
   {
     try
     {
@@ -139,7 +139,7 @@ public class FormFieldV1Deserializer extends StdDeserializer<FormFieldV1>
       }
       if (valueClass == BigDecimal.class)
       {
-        return tryDeserializeBigDecimal(valueNode);
+        return tryDeserializeBigDecimal(valueNode, fieldType);
       }
 
       return OBJECT_MAPPER.treeToValue(valueNode, valueClass);
@@ -214,11 +214,19 @@ public class FormFieldV1Deserializer extends StdDeserializer<FormFieldV1>
     }
   }
 
-  private BigDecimal tryDeserializeBigDecimal(JsonNode valueNode) throws JsonProcessingException
+  private BigDecimal tryDeserializeBigDecimal(JsonNode valueNode, FieldTypeV1 fieldType)
+      throws JsonProcessingException
   {
     try
     {
-      return OBJECT_MAPPER.treeToValue(valueNode, BigDecimal.class).setScale(2, RoundingMode.HALF_UP);
+      if (fieldType == FieldTypeV1.EURO_BETRAG)
+      {
+        return OBJECT_MAPPER.treeToValue(valueNode, BigDecimal.class).setScale(2, RoundingMode.HALF_UP);
+      }
+      else
+      {
+        return OBJECT_MAPPER.treeToValue(valueNode, BigDecimal.class);
+      }
     }
     catch (Exception ignored)
     {
